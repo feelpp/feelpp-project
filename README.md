@@ -1,160 +1,96 @@
 # Feel++ Template Project
 
-![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.12762669.svg)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.12762669.svg)](https://doi.org/10.5281/zenodo.12762669)
 ![GitHub Release](https://img.shields.io/github/v/release/feelpp/feelpp-project)
 ![CI](https://github.com/feelpp/feelpp-project/workflows/CI/badge.svg)
 
-A template repository to kickstart your finite-element applications with Feel++.
+Build a finite-element application with the Feel++ 0.112.0 SDK.
+The examples solve heat transfer on a fin and an electric potential problem on a square.
+The project and its SDK have independent version numbers.
 
-## Table of Contents
+## Check the examples without a native build
 
-* [Features](#features)
-* [Quick Start](#quick-start)
-* [Building](#building)
-* [Continuous Integration](#ci)
-* [Versioning & Release](#versioning)
-* [Contributing](#contributing)
-* [License](#license)
-
-## Features
-
-* ***C++*** example apps using Feel++ and its toolboxes (located in `src/`).
-* ***Python*** Jupyter notebooks under `docs/notebooks/` for interactive demos.
-* ***Documentation*** authored in AsciiDoc and published with Antora (`docs/`).
-* ***Docker*** setup for reproducible development and deployment.
-* ***CI*** via GitHub Actions: C++ tests, Python wheel builds, docs site.
-
-## Quick Start
-
-### Installation via APT (Recommended)
-
-The easiest way to get started is to install the pre-built `feelpp-project` package from the Feel++ APT repository:
+From the repository root, use [uv](https://docs.astral.sh/uv/) with Python 3.10 or later.
+These tests read the CFG, JSON and geometry files without importing the solver.
 
 ```bash
-# Add Feel++ APT repository
-curl -fsSL https://feelpp.github.io/apt/feelpp.gpg | sudo gpg --dearmor -o /usr/share/keyrings/feelpp.gpg
-echo "deb [signed-by=/usr/share/keyrings/feelpp.gpg] https://feelpp.github.io/apt/stable noble feelpp-project" | sudo tee /etc/apt/sources.list.d/feelpp.list
-
-# Install feelpp-project
-sudo apt update
-sudo apt install feelpp-project
+PYTHONPATH=src/python uv run --no-project --no-build --with 'pytest>=7' python -m pytest -q tests
 ```
 
-For development/testing versions, replace `stable` with `testing`:
+## Install the SDK
+
+The reference environment is Ubuntu 24.04 on x86-64.
+Open the repository in a [Dev Container](https://feelpp.github.io/feelpp-project/feelpp-project/quickstart.html) or use a native installation.
+Follow the [signed APT repository instructions](https://docs.feelpp.org/user/latest/install/get.html#apt) for Noble.
+Then install the SDK and the system Python bindings from the same release.
+
 ```bash
-echo "deb [signed-by=/usr/share/keyrings/feelpp.gpg] https://feelpp.github.io/apt/testing noble feelpp-project" | sudo tee /etc/apt/sources.list.d/feelpp.list
+sudo apt install libfeelpp-dev=0.112.0-1 libfeelpp-toolboxes1-all-dev=0.112.0-1 \
+  python3-feelpp=0.112.0-1 python3-dev python3-mpi4py pybind11-dev \
+  cmake ninja-build clang rsync
+/usr/bin/python3 -c 'import feelpp.core'
 ```
 
-### Building from Source
+For a custom installation, set `FEELPP_DIR` to the SDK prefix and use the same C++23 compiler, MPI implementation and Python ABI as the SDK.
 
-If you prefer to build from source:
+## Build and run the applications
 
-#### Prerequisites
-
-* CMake ≥ 3.21  
-* A C++ compiler (GCC or Clang) with MPI support  
-* Python 3.8+ and `pip`  
-* Docker (optional, for container builds)
-
-#### Clone & Rename
-
-If you used this as a template, rename the project metadata:
-```bash
-./rename.sh your-project-name
-```
-
-**📌 NOTE**\
-After renaming, verify URLs in `docs/site.yml` and `docs/package.json`.
-
-### Docker Usage
-
-You can also run feelpp-project using Docker, which automatically uses the published APT packages:
+The default preset builds the Laplacian executable, the Electric example when its target is available, and the Python extension.
+To build the applications alone, add `-DFEELPP_PROJECT_ENABLE_PYTHON=OFF` when configuring.
 
 ```bash
-# Run latest stable version
-docker run --rm -it ghcr.io/feelpp/feelpp-project:master
-
-# Run specific version  
-docker run --rm -it ghcr.io/feelpp/feelpp-project:v4.0.0
-```
-
-## Building from Source
-
-### CMake Presets
-
-Create ***CMakePresets.json*** in your project root or update the one provided:
-
-```bash
-cmake --preset default
+cmake --preset default -DPython_EXECUTABLE=/usr/bin/python3
 cmake --build --preset default
-cmake --build --preset default --target install
+ctest --preset default
+cmake --install build/default
+build/default/install/bin/feelpp_fp_laplacian --config-file src/cases/laplacian/fin/fin4/fin2d.cfg
+build/default/install/bin/feelpp_fp_toolbox --config-file src/cases/electric/2d.cfg
 ```
 
-`build/default` will contain the build artifacts and the build directory.
+For the electric example, compare the computed potential with `sin(x*y)` using the L2 and H1 errors.
+To omit that example, configure with `-DFEELPP_PROJECT_ENABLE_TOOLBOXES=OFF`.
+See the [CMake guide](https://feelpp.github.io/feelpp-project/feelpp-project/env/cmake.html) for all build options.
 
-### Creating Debian Packages
+## Install the Python package
 
-To build .deb packages locally:
+The Python wheel builds the native Laplacian extension only.
+The virtual environment shares the system bindings and MPI stack.
+
+```bash
+uv venv --python /usr/bin/python3 --system-site-packages
+uv build --wheel --python .venv/bin/python
+uv pip install --python .venv/bin/python dist/*.whl
+.venv/bin/python -I -c 'from feelpp.project import laplacian'
+```
+
+Install the optional notebook dependencies with `uv pip install --python .venv/bin/python -r pyproject.toml --extra docs`.
+See the [thermal fin notebook](https://feelpp.github.io/feelpp-project/feelpp-project/examples/fin.html) for a complete solver call.
+
+## Package the application
+
+On Ubuntu 24.04, create a Debian package from the default build and use its directory as the Docker build context.
 
 ```bash
 cmake --build --preset default --target package
+docker build -f Dockerfile -t feelpp-project:local build/default/assets
+docker run --rm feelpp-project:local feelpp_fp_laplacian --help
 ```
 
-The generated `.deb` files will be in `build/default/assets/`.
+The Dockerfile selects the Noble image for Feel++ 0.112.0 and installs the local package.
+GitHub Actions uses the Debian artifact from the same workflow run.
+See [the CI guide](https://feelpp.github.io/feelpp-project/feelpp-project/env/githubactions.html) for the available checks.
 
-## Continuous Integration & Distribution
+## Start a new project
 
-Our GitHub Actions workflow (`.github/workflows/ci.yml`) includes:
-
-* ***build_wheel***: Python wheel compilation and artifact upload.
-* ***build_docs***: Builds the Antora site, deploys to GitHub Pages on master.
-* ***build_code***: CMake build, tests with ctest --preset default, Debian packaging.
-* ***APT Publishing***: Automatic publication of .deb packages to Feel++ APT repository:
-  * `master` branch → `testing` channel
-  * Tagged releases → `stable` channel  
-  * Pull requests → `pr` channel
-* ***docker***: Docker image build & push to GHCR using published APT packages.
-* ***release***: On tags vX.Y.Z, publishes binaries, wheels, and creates a GitHub release.
-
-### APT Repository Structure
-
-The Feel++ APT repository provides packages for different channels:
-
-* ***Stable***: `https://feelpp.github.io/apt/stable/dists/noble/feelpp-project/`
-* ***Testing***: `https://feelpp.github.io/apt/testing/dists/noble/feelpp-project/`
-* ***PR***: `https://feelpp.github.io/apt/pr/dists/noble/feelpp-project/`
-
-## Versioning & Release
-
-Project version is centrally defined in:
-
-* CMakeLists.txt
-* docs/antora.yml
-* docs/package.json
-
-### Release Process
-
-**	Commit with:**
-
-+
- $ git commit -am "Release vX.Y.Z"
-+
-. Tag and push:
-+
- $ git tag vX.Y.Z && git push --tags
-+
-. GitHub Actions will build and publish artifacts automatically.
+Create a repository from this template.
+If initialization has not already renamed it, run `./rename.sh your-project-name` once in a clean checkout and review the diff.
+Check your repository URLs, executable prefix and Python import path before publishing.
 
 ## Contributing
 
-We welcome contributions! Please:
-
-* Fork the repository and create a feature branch.
-* Adhere to existing coding conventions; add C++ tests where appropriate.
-* Update documentation (docs/) for any new features.
-* Submit a pull request with a clear description of your changes.
+Open an issue for the change, add a focused test, and explain which checks you ran in your pull request.
+Update `README.adoc` and regenerate `README.md` with `npx downdoc@1.1.0-stable README.adoc` for the Python package metadata.
 
 ## License
 
-This project is licensed under the BSD 3-Clause License.
-See LICENSE for full details.
+See [LICENSE](LICENSE) and the notices in individual source files.

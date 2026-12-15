@@ -1,19 +1,26 @@
 = GitHub Actions
 
-GitHub Actions are set up to
+The https://github.com/feelpp/feelpp-project/blob/master/.github/workflows/ci.yml[project workflow] runs on branch pushes and version tags.
+It checks the model inputs and the compiler-free documentation preset on Ubuntu 24.04.
 
-* build the documentation using Antora and upload them to docs.feelpp.org[{feelpp} docs] upon any change in the repo.
-* build, install, package and deliver the {feelpp} code
-
-See the [workflow file](.github/workflows/ci.yml) for more details.
+The normal workflow builds and imports the Python wheel, then runs the full documentation and native application jobs.
+The C++ job runs CTest before packaging.
+On `master`, the documentation job publishes to GitHub Pages.
+The image job uses the Debian artifact from the same run on top of the Noble image for {feelpp} 0.112.0.
 
 == Skipping a job
 
-You can skip the CI  by adding the following line in the commit message: `[skip ci]`
+For a documentation change that needs no native build, use both lines in the commit message, including the squash commit.
 
-You can skip the job that build the documentation  by adding the following line in the commit message: `doc skip`.
+[source,text]
+----
+skip wheel
+skip build
+----
 
-You can skip the job that build the code  by adding the following line in the commit message: `code skip`.
+The static check renders the setup pages without collecting notebooks or executing Python cells.
+Only the setup pages are copied to GitHub Pages on `master`.
+Existing notebook output stays in place.
 
-
-
+The separate `skip docs` directive disables the documentation job.
+The `skip tests` directive applies to CTest in a native build.

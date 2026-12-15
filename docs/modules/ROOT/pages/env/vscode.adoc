@@ -1,14 +1,7 @@
 = VS Code Integration
 
-The project is configured to integrate VSCode using Docker Container.
+Open the project root and follow the xref:quickstart.adoc[Dev Container instructions].
+The `.devcontainer/devcontainer.json` file selects the Ubuntu 24.04 development image, the `feelpp` user and the VS Code extensions for C++, CMake, Python, Jupyter and AsciiDoc.
 
-The Docker image can be set from `feelpp/feelpp` or `feelpp/feelpp-toolboxes`, simply edit `.devcontainer/Dockerfile` and choose the image you want.
-
-`ssh-keyscan` is used on `github.com` to register the public key of github in $HOME/.ssh/known_hosts and avoid having git auth issues the first time we log into the container and push/pull to/from github.
-
-The following extensions are installed in Docker:
-
-* cpptools
-* cmaketools
-* cmake
-* asciidoctor-vscode
+In the container terminal, install the matching {feelpp} SDK and configure the xref:env/cmake.adoc[default CMake preset].
+When switching between native and container builds, keep their build directories separate so CMake uses the correct paths and compiler.

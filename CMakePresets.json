@@ -9,19 +9,14 @@
         {
             "name": "default",
             "displayName": "Default Config",
-            "description": "Default config",
+            "description": "Build the applications, tests and Python extension",
             "generator": "Ninja",
             "binaryDir": "${sourceDir}/build/default",
             "cacheVariables": {
                 "CMAKE_CXX_COMPILER": "clang++",
                 "CMAKE_C_COMPILER": "clang",
-                "CMAKE_INSTALL_PREFIX" : "${sourceDir}/build/default/install/",
+                "CMAKE_INSTALL_PREFIX": "${sourceDir}/build/default/install/",
                 "CMAKE_BUILD_TYPE": "Release"
-            },
-            "vendor": {
-                "example.com/ExampleIDE/1.0": {
-                    "autoFormat": true
-                }
             }
         },
         {
@@ -33,11 +28,17 @@
             "binaryDir": "${sourceDir}/build/install-local",
             "cacheVariables": {
                 "CMAKE_INSTALL_PREFIX": "/usr/local"
-            },
-            "vendor": {
-                "example.com/ExampleIDE/1.0": {
-                    "autoFormat": true
-                }
+            }
+        },
+        {
+            "name": "docs",
+            "generator": "Ninja",
+            "displayName": "Antora without the native SDK",
+            "binaryDir": "${sourceDir}/build/docs",
+            "cacheVariables": {
+                "FEELPP_PROJECT_ENABLE_CPP": false,
+                "FEELPP_PROJECT_ENABLE_PYTHON": false,
+                "FEELPP_PROJECT_ENABLE_DOCS": true
             }
         }
     ],
@@ -52,7 +53,16 @@
             "configurePreset": "install-local",
             "inherits": "default",
             "targets": [
-                "all","install","package"
+                "all",
+                "install",
+                "package"
+            ]
+        },
+        {
+            "name": "docs",
+            "configurePreset": "docs",
+            "targets": [
+                "docs"
             ]
         }
     ],
@@ -64,14 +74,9 @@
                 "outputOnFailure": true
             },
             "execution": {
-                "noTestsAction": "ignore",
+                "noTestsAction": "error",
                 "stopOnFailure": true
             }
         }
-    ],
-    "vendor": {
-        "example.com/ExampleIDE/1.0": {
-            "autoFormat": false
-        }
-    }
+    ]
 }

@@ -25,10 +25,66 @@ cmake_minimum_required(VERSION 3.21.0)
 
 project(
   feelpp-project
-  VERSION 4.0.0 )
+  VERSION 4.0.0
+  LANGUAGES NONE)
+
+set(FEELPP_PROJECT_MIN_SDK "0.112.0")
+set(PROJECT_PYTHON_MODULE "project")
+option(FEELPP_PROJECT_ENABLE_CPP "Build the C++ applications" ON)
+option(FEELPP_PROJECT_ENABLE_TOOLBOXES "Build the Electric example when available" ON)
+option(FEELPP_PROJECT_ENABLE_PYTHON "Build the Python extension" ON)
+option(FEELPP_PROJECT_ENABLE_TESTS "Register application tests" ON)
+option(FEELPP_PROJECT_ENABLE_DOCS "Provide an Antora documentation target" OFF)
+
+if(FEELPP_PROJECT_ENABLE_DOCS)
+  find_program(NPM_EXECUTABLE npm REQUIRED)
+  add_custom_target(docs
+    COMMAND "${NPM_EXECUTABLE}" run antora
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+    VERBATIM)
+endif()
+
+if(NOT FEELPP_PROJECT_ENABLE_CPP AND NOT FEELPP_PROJECT_ENABLE_PYTHON)
+  return()
+endif()
+
+enable_language(C CXX)
+include(GNUInstallDirs)
+
+if(FEELPP_PROJECT_ENABLE_PYTHON)
+  find_package(Python 3.10 REQUIRED COMPONENTS Interpreter Development.Module)
+  find_package(pybind11 2.11 CONFIG REQUIRED)
+endif()
+
+set(sdk_components)
+if(FEELPP_PROJECT_ENABLE_CPP AND FEELPP_PROJECT_ENABLE_TOOLBOXES)
+  list(APPEND sdk_components OPTIONAL_COMPONENTS Toolboxes)
+endif()
+# 0.112.0 installs Feel++Config.cmake without a companion ConfigVersion file.
+find_package(Feel++ CONFIG REQUIRED ${sdk_components}
+  HINTS "${FEELPP_DIR}" ENV FEELPP_DIR
+  PATHS /usr/local /usr
+  PATH_SUFFIXES share/feelpp/feel/cmake/modules)
+if(NOT FEELPP_VERSION_STRING OR FEELPP_VERSION_STRING VERSION_LESS FEELPP_PROJECT_MIN_SDK)
+  message(FATAL_ERROR
+    "Feel++ ${FEELPP_PROJECT_MIN_SDK} or newer is required. Found '${FEELPP_VERSION_STRING}'.")
+endif()
+
+if(FEELPP_PROJECT_ENABLE_TESTS AND FEELPP_PROJECT_ENABLE_CPP)
+  enable_testing()
+  if(NOT TARGET check)
+    add_custom_target(check)
+  endif()
+endif()
 
 set(EXTRA_VERSION "-preview.1")
 set(PROJECT_SHORTNAME "fp")
+add_subdirectory(src)
+
+# The wheel contains the extension and its Python package only.
+if(SKBUILD)
+  return()
+endif()
 
 # Package versioning (separate from software version)
 # This allows for package updates without changing software version
@@ -83,37 +139,6 @@ if(DEFINED ENV{GITHUB_REF_TYPE})
   message(STATUS "[feelpp-project] Build Context: $ENV{GITHUB_REF_TYPE} ($ENV{GITHUB_REF_NAME})")
 endif()
 
-include(GNUInstallDirs)
-
-if (POLICY CMP0077)
-  cmake_policy(SET CMP0077 NEW)
-  set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
-endif()
-
-find_package(Python REQUIRED COMPONENTS Interpreter Development.Module)
-find_package(pybind11 CONFIG REQUIRED)
-
-find_package(Feel++  REQUIRED COMPONENTS Toolboxes PATHS ${FEELPP_DIR}/share/feelpp/feel/cmake/modules $ENV{FEELPP_DIR}/share/feelpp/feel/cmake/modules /usr/share/feelpp/feel/cmake/modules /usr/local/share/feelpp/feel/cmake/modules )
-if(NOT FEELPP_FOUND)
-  message(FATAL_ERROR "Feel++ was not found on your system. Make sure to install it and specify the FEELPP_DIR to reference the installation directory.")
-endif()
-if ( NOT FEELPP_TOOLBOXES_FOUND )
-  message(WARNING "Feel++ Toolboxes SDK is not found on your system. The toolbox application is now disabled.")
-endif()
-
-enable_testing()
-
-if ( NOT TARGET check )
-  add_custom_target(check)
-endif()
-
-option( FEELPP_PROJECT_ENABLE_CPP "Enable C++ application" ON )
-option( FEELPP_PROJECT_ENABLE_PYTHON "Enable Python application" ON )
-option( FEELPP_PROJECT_ENABLE_TESTS "Enable tests" ON )
-option( FEELPP_PROJECT_ENABLE_DOCS "Enable documentation" OFF )
-add_subdirectory( src )
-#add_subdirectory( docs )
-
 # extra ignored files
 list(APPEND CPACK_SOURCE_IGNORE_FILES
   .git
@@ -155,15 +180,15 @@ set(CPACK_DEBIAN_PACKAGE_NAME "${PROJECT_NAME}")
 set(CPACK_DEBIAN_PACKAGE_MAINTAINER "${CPACK_PACKAGE_CONTACT}")
 set(CPACK_DEBIAN_PACKAGE_ARCHITECTURE "${DEBIAN_ARCH}")
 
-# Enhanced dependency specification
-if ( USE_FEELPP_TOOLBOXES )
-  set(CPACK_DEBIAN_PACKAGE_DEPENDS "libfeelpp1 (>= 0.109), libfeelpp-toolboxes1 (>= 0.109)")
-else()
-  set(CPACK_DEBIAN_PACKAGE_DEPENDS "libfeelpp1 (>= 0.109)")
+# Match dependencies to the binaries installed by this configuration.
+set(runtime_packages "libfeelpp1 (>= ${FEELPP_PROJECT_MIN_SDK})")
+if(TARGET feelpp_${PROJECT_SHORTNAME}_toolbox)
+  list(APPEND runtime_packages "libfeelpp-toolboxes1-electric (>= ${FEELPP_PROJECT_MIN_SDK})")
 endif()
-
-# Add common runtime dependencies
-set(CPACK_DEBIAN_PACKAGE_DEPENDS "${CPACK_DEBIAN_PACKAGE_DEPENDS}, libc6, libgcc-s1, libstdc++6")
+if(FEELPP_PROJECT_ENABLE_PYTHON)
+  list(APPEND runtime_packages "python3-feelpp (>= ${FEELPP_PROJECT_MIN_SDK})" python3-mpi4py)
+endif()
+list(JOIN runtime_packages ", " CPACK_DEBIAN_PACKAGE_DEPENDS)
 
 set(CPACK_DEBIAN_PACKAGE_DESCRIPTION_SUMMARY "${CPACK_PACKAGE_DESCRIPTION_SUMMARY}")
 set(CPACK_DEBIAN_PACKAGE_DESCRIPTION "${CPACK_PACKAGE_DESCRIPTION}")

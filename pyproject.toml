@@ -1,5 +1,5 @@
 [build-system]
-requires = ["scikit-build-core>=0.11", "pybind11"]
+requires = ["scikit-build-core>=0.11", "pybind11>=2.11"]
 build-backend = "scikit_build_core.build"
 
 [project]
@@ -11,31 +11,18 @@ license = { file = "LICENSE" }
 authors = [
   { name = "Christophe Prud'homme", email = "christophe.prudhomme@cemosis.fr" },
 ]
-requires-python = ">=3.7"
+requires-python = ">=3.10"
 classifiers = [
   "Development Status :: 4 - Beta",
-  "License :: OSI Approved :: BSD License",
   "Programming Language :: Python :: 3 :: Only",
-  "Programming Language :: Python :: 3.7",
-  "Programming Language :: Python :: 3.8",
-  "Programming Language :: Python :: 3.9",
   "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
 ]
 
-# Runtime dependencies from requirements.txt
-dependencies = [
-  "platformdirs<3,>=2",
-  "scikit-build>=0.8.1",
-  "scikit-build-core",
-  "ipykernel",
-  "pyproject-metadata",
-  "pandas<2.2",
-  "tabulate",
-  "plotly"
-]
+# The Feel++ core bindings and native libraries come from the matching SDK.
+dependencies = ["mpi4py", "numpy>=1.21"]
 
 [project.urls]
 Homepage = "https://feelpp.github.io/feelpp-project"
@@ -44,22 +31,19 @@ Repository = "https://github.com/feelpp/feelpp-project"
 Issues = "https://github.com/feelpp/feelpp-project/issues"
 
 [project.optional-dependencies]
-test = [
-  "pytest",
-]
-dev = [
-  "pipx",
-  "build",
-]
+test = ["pytest>=7"]
+docs = ["ipykernel", "pandas>=2", "tabulate", "plotly"]
+dev = ["build", "ruff"]
 
 [tool.scikit-build]
-wheel.expand-macos-universal-tags = true
-wheel.packages = ["src/python/feelpp/"]
-build.verbose = true
-logging.level = "INFO"
-sdist.cmake = true
-sdist.include = ["README.md"]
-cmake.args = ["--preset", "default"]
+wheel.packages = ["src/python/feelpp"]
+cmake.version = ">=3.21"
+cmake.build-type = "Release"
+
+[tool.scikit-build.cmake.define]
+FEELPP_PROJECT_ENABLE_CPP = "OFF"
+FEELPP_PROJECT_ENABLE_PYTHON = "ON"
+FEELPP_PROJECT_ENABLE_TESTS = "OFF"
 
 [tool.pytest.ini_options]
 minversion = "6.0"
@@ -72,6 +56,7 @@ filterwarnings = [
 
 [tool.ruff]
 src = ["src/python"]
+line-length = 100
 
 [tool.ruff.lint]
 extend-select = [
@@ -82,5 +67,5 @@ extend-select = [
 ignore = ["PLR"]
 isort.required-imports = ["from __future__ import annotations"]
 
-[tool.ruff.per-file-ignores]
+[tool.ruff.lint.per-file-ignores]
 "tests/**" = ["T20"]

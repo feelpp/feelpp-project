@@ -1,50 +1,35 @@
-// -*- mode: javascript -*-
 {
-    "Name":"update",
-    "ShortName":"update",
-    "Materials":
-    {
-        "omega":
-        {
-            "sigma":"-1"
+    "Name": "Manufactured potential on the unit square",
+    "ShortName": "update",
+    "Meshes": {
+        "electric": {
+            "Import": {"filename": "$cfgdir/2d.geo", "hsize": 0.1}
         }
     },
-    "BoundaryConditions":
-    {
-        "electric-potential":
-        {
-            "Dirichlet":
-            {
-                "gamma":
-                {
-                    "expr":"sin(x*y):x:y"
-                }
+    "Materials": {
+        "omega": {"sigma": "1"}
+    },
+    "BoundaryConditions": {
+        "electric": {
+            "electric_potential": {
+                "gamma": {"expr": "sin(x*y):x:y"}
             }
         }
     },
-    "PostProcess":
-    {
-        "Exports":
-        {
-            "fields":["electric-potential","electric-field","pid"]
-        },
-        "Measures":
-        {
-            "Norm":
-            {
-                "potential-error":
-                {
-                    "type": "L2-error",
-                    "field": "electric-potential",
-                    "solution": "sin(x*y):x:y",
-                    "markers": "omega"
-                },
-                "field-error":
-                {
-                    "type": "L2-error",
-                    "field": "electric-field",
-                    "solution": "{y*cos(x*y),x*cos(x*y)}:x:y",
-                    "markers": "omega"
+    "PostProcess": {
+        "electric": {
+            "Exports": {
+                "fields": ["electric-potential", "electric-field", "pid"]
+            },
+            "Measures": {
+                "Norm": {
+                    "potential-error": {
+                        "field": "electric-potential",
+                        "type": ["L2-error", "H1-error"],
+                        "solution": "sin(x*y):x:y",
+                        "grad_solution": "{y*cos(x*y),x*cos(x*y)}:x:y",
+                        "markers": "omega"
+                    }
                 }
             }
         }

@@ -70,9 +70,8 @@ else
     projecttitle=$(create_title ${projectname})
     shortprojectname=$( create_short_name $projectname )
     appname="app"
-    projectname_="${projectname//-/_}"
-
 fi
+projectname_="${projectname//-/_}"
 
 echo "     project name: $projectname"
 echo "    project title: $projecttitle"
@@ -104,13 +103,22 @@ files=( "README.adoc" "README.md" "CMakeLists.txt" "src/CMakeLists.txt"
         "package.json"
         "package-lock.json"
         "pyproject.toml"
-        "docs/modules/ROOT/pages/index.adoc" 
+        "docs/modules/ROOT/pages/index.adoc"
+        "docs/modules/ROOT/pages/examples/fin.adoc"
+        "docs/modules/ROOT/pages/overview.adoc"
+        "docs/modules/ROOT/pages/env/antora.adoc"
+        "docs/modules/ROOT/pages/env/githubactions.adoc"
+        "tests/test_examples.py"
         ".github/workflows/ci.yml" )
 for i in "${files[@]}"
 do
     echo "processing renaming in $i ...."
     perl -077pi.bak -e 's/feelpp-project/$ENV{'projectname'}/sg' $i
+    perl -077pi.bak -e 's/PROJECT_PYTHON_MODULE "project"/PROJECT_PYTHON_MODULE "$ENV{projectname_}"/g' "$i"
+    perl -077pi.bak -e 's#src/python/feelpp/project\b#src/python/feelpp/$ENV{projectname_}#g' "$i"
+    perl -077pi.bak -e 's/feelpp_fp_/feelpp_$ENV{shortprojectname}_/g' "$i"
     perl -077pi.bak -e 's/feelpp_project/$ENV{'projectname_'}/sg' $i
+    perl -077pi.bak -e 's/feelpp\.project\b/feelpp.$ENV{projectname_}/g' "$i"
     perl -077pi.bak -e 's/Feel\+\+ Template Project/$ENV{'projecttitle'}/sg' $i
     perl -077pi.bak -e 's/\"fp\"/"$ENV{'shortprojectname'}"/sg' $i
     perl -077pi.bak -e 's/myapp/$ENV{'appname'}/sg' $i

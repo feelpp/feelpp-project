@@ -1,61 +1,61 @@
 = Overview of {project_name}
 :navtitle: Overview
+:stem: latexmath
+
+The examples use the {feelpp} 0.112.0 SDK.
+Start with the xref:quickstart.adoc[Ubuntu 24.04 setup] and choose a xref:env/cmake.adoc[build configuration].
 
 == Organisation
 
-The directory structure of the project is as follows:
-----
-.
-├── docs
-│   ├── antora
-│   └── modules
-└── src
-    └── cases
-
-5 directories
-----
-
-- The `docs` directory contains the documentation of the project and uses antora to generate the documentation.
-- The `src` directory contains initially some {cpp} and {python} {feelpp} source code of the project to help you get started.
-
-[NOTE]
-====
-{feelpp} is a {cpp} library for the numerical simulation of partial differential equations. It is designed to be easy to use and to extend.
-{feelpp} is a free software distributed under the terms of the GNU General Public License version 3.
-The documentation is available https://docs.feelpp.org[> here].
-====
+[cols="1,2",options="header"]
+|===
+|Path |Purpose
+|`src/cpp` |Application drivers, Laplacian class and pybind11 extension
+|`src/python/feelpp/project` |JSON reader and Python wrapper
+|`src/cases` |CFG files, JSON models and geometry
+|`tests` |Checks for the shipped inputs that need no native build
+|`docs/modules/ROOT` |Manual and notebook sources
+|===
 
 == How to build the project
 
-You need first to follow the xref:quickstart.adoc[quickstart] to get the {feelpp} environment.
-The installation procedure uses xref:env/cmake.adoc[Cmake] for the {cpp} programs and create a bundle of this project.
-The steps are as follows:
+After xref:env/cmake.adoc#building[building and installing], run the following commands at the root of your checkout.
 
-[source,bash]
+=== Heat transfer on a fin
+
+[source,bash,role=wrap]
 ----
-$ cmake --preset default # <1>
-$ cmake --build --preset default # <2>
-$ cmake --build --preset default -t install # <3>
-$ ctest --preset default # <4>
-$ cmake --build --preset default -t package # <5>
+build/default/install/bin/feelpp_fp_laplacian --config-file src/cases/laplacian/fin/fin4/fin2d.cfg
 ----
-<1> Configure the project
-<2> Build the project
-<3> Install the project
-<4> Run the tests
-<5> Package the project
+
+The CFG selects four fins.
+The shared `fin2d.json` supplies the coefficients, boundary conditions and time integration settings.
+Its `TimeStepping.laplacian` section selects a first-order scheme with a step of 0.1 up to time 10.
+The xref:examples/fin.adoc[Python notebook] uses the one-fin configuration.
+
+=== Electric potential on a square
+
+This example requires the Electric toolbox.
+It solves the manufactured problem with unit conductivity on the unit square.
+
+[stem]
+++++
+V(x,y)=\sin(xy),\qquad -\nabla\cdot(\sigma\nabla V)=(x^2+y^2)\sin(xy),\qquad
+\mathbf E=-\nabla V.
+++++
+
+[source,bash,role=wrap]
+----
+build/default/install/bin/feelpp_fp_toolbox --config-file src/cases/electric/2d.cfg
+----
+
+The driver adds `myexpr` from the CFG to the right-hand side.
+The JSON sets the potential on the boundary marker `gamma` through `BoundaryConditions.electric.electric_potential`.
+Under `PostProcess.electric.Measures.Norm`, the L2 and H1 errors compare the computed potential to the analytical solution.
+The H1 reference gradient has the opposite sign to the exported electric field.
+For a convergence study, decrease `Meshes.electric.Import.hsize` and compare the errors on successive meshes.
 
 == How to start documenting your work
 
-The documentation is written in AsciiDoc and uses Antora to generate the documentation. Please check the project xref:env/antora.adoc[Antora] page to get started.
-
-
-
-
-
-
-
-
-
-
-
+Use xref:env/antora.adoc[Antora] to generate the site from AsciiDoc.
+The xref:env/githubactions.adoc[CI workflow] distinguishes static setup pages from examples with solver output.

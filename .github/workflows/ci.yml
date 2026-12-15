@@ -9,7 +9,30 @@ on:
 
 jobs:
 
+  check_template:
+    name: Check the template without native builds
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v5
+      - name: Check input files and Python helpers
+        run: |
+          PYTHONPATH=src/python uv run --no-project --no-build --with 'pytest>=7' python -m pytest -q tests
+      - name: Check documentation configuration without a compiler
+        run: |
+          cmake --list-presets=all
+          cmake --preset docs
+          if grep -Eq '^CMAKE_(C|CXX)_COMPILER:' build/docs/CMakeCache.txt; then
+            echo 'The documentation preset must not enable a compiler.'
+            exit 1
+          fi
+
   check_quickstart:
+    needs: check_template
     name: Check the development quickstart
     if: >-
       contains(github.event.head_commit.message, 'skip wheel') &&
@@ -40,14 +63,19 @@ jobs:
           site.asciidoc.extensions = site.asciidoc.extensions.filter(id => id !== '@feelpp/asciidoctor-extensions')
           fs.writeFileSync('quickstart.yml', yaml.dump(site))
           JS
-          npx antora --stacktrace generate --clean quickstart.yml
+          npx antora --stacktrace generate --log-failure-level error --clean quickstart.yml
           page=feelpp-project/quickstart.html
           grep -Fq 'libfeelpp-toolboxes1-all-dev' "public/$page"
           grep -Fq '.devcontainer/devcontainer.json' "public/$page"
-          mkdir -p quickstart/feelpp-project
-          cp "public/$page" "quickstart/$page"
+          grep -Fq 'FEELPP_PROJECT_ENABLE_CPP' public/feelpp-project/env/cmake.html
+          grep -Fq 'electric_potential' public/feelpp-project/overview.html
+          mkdir -p quickstart/feelpp-project/env
+          cp "public/$page" public/feelpp-project/overview.html quickstart/feelpp-project/
+          for name in antora cmake githubactions vscode; do
+            cp "public/feelpp-project/env/$name.html" quickstart/feelpp-project/env/
+          done
       # Leave pages with native Python output to build_docs.
-      - name: Publish only the quickstart
+      - name: Publish the static setup pages
         if: github.ref == 'refs/heads/master'
         uses: JamesIves/github-pages-deploy-action@v4
         with:
@@ -56,8 +84,8 @@ jobs:
           clean: false
 
   build_wheel:
+    needs: check_template
     runs-on: self-${{ matrix.os }}
-    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
@@ -72,34 +100,21 @@ jobs:
           submodules: recursive
           clean: true
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
       - name: Install uv
         uses: astral-sh/setup-uv@v5
 
-      - name: Install Python/Node Env
+      - name: Build and test the installed wheel
         run: |
-          uv venv --system-site-packages
-          source .venv/bin/activate
-          uv pip install -r pyproject.toml --extra dev --extra test
-          npm install --verbose
-          npx downdoc README.adoc
+          uv venv --python /usr/bin/python3 --system-site-packages
+          uv build --wheel --python .venv/bin/python
+          uv pip install --python .venv/bin/python dist/*.whl
+          .venv/bin/python -I - <<'PY'
+          from feelpp.project import laplacian
+          from feelpp.project import load_specs
 
-      - name: Build wheel
-        run: |
-          source .venv/bin/activate
-          pipx run build
-          uv pip install dist/*.whl
-
-      - name: Python Tests
-        run: |
-          source .venv/bin/activate
-
-        env:
-          PYTHONPATH: ${{ github.workspace }}
-          GIRDER_API_KEY: ${{ secrets.GIRDER }}
+          assert laplacian.loadSpecs is load_specs
+          assert laplacian.Laplacian2DP1 and laplacian.Laplacian2DP2
+          PY
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
@@ -122,11 +137,6 @@ jobs:
           submodules: recursive
           clean: true
 
-      - name: Install credentials
-        run: echo "https://$GITHUB_OAUTH:@github.com" > $HOME/.git-credentials
-        env:
-          GITHUB_OAUTH: ${{ secrets.CR_PAT_WORKFLOW }}
-
       - name: Download Wheels
         uses: actions/download-artifact@v4
         with:
@@ -142,14 +152,15 @@ jobs:
 
       - name: Install Python deps
         run: |
-          uv venv --system-site-packages
+          uv venv --python /usr/bin/python3 --system-site-packages
           source .venv/bin/activate
+          uv pip install -r pyproject.toml --extra docs
           uv pip install dist/*.whl
 
       - name: Build Antora site
         run: |
           source .venv/bin/activate
-          npm install --verbose
+          npm ci
           npm run antora || true
           npm run antora
         env:
@@ -166,7 +177,6 @@ jobs:
   build_code:
     needs: build_wheel
     runs-on: self-${{ matrix.os }}
-    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
@@ -180,38 +190,14 @@ jobs:
           submodules: recursive
           clean: true
 
-      - name: Download Wheels
-        uses: actions/download-artifact@v4
-        with:
-          name: artifacts-wheel-${{ matrix.os }}
-          path: dist/
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v5
-
-      - name: Install Python & Node Env
+      - name: Build applications with the system SDK
         run: |
-          uv venv --system-site-packages
-          source .venv/bin/activate
-          uv pip install -r pyproject.toml --extra test
-          uv pip install dist/*.whl
-          npm install --verbose
-          npx downdoc README.adoc
-
-      - name: Build C++ code
-        run: |
-          source .venv/bin/activate
-          cmake --preset default
+          cmake --preset default -DPython_EXECUTABLE=/usr/bin/python3
           cmake --build --preset default
 
       - name: Run CTest
         if: "!contains(github.event.head_commit.message, 'skip tests')"
         run: |
-          source .venv/bin/activate
           ctest --preset default
         env:
           OMPI_ALLOW_RUN_AS_ROOT: 1
@@ -309,7 +295,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: artifacts-deb-${{ matrix.os }}
-          path: build/default/assets/feelpp-project-*
+          path: build/default/assets/*.deb
+          if-no-files-found: error
 
   docker:
     needs: build_code
@@ -322,22 +309,11 @@ jobs:
           lfs: true
           submodules: recursive
 
-      - name: Determine channel
-        id: channel
-        run: |
-          if [[ "${{ github.ref }}" == "refs/heads/master" ]]; then
-            echo "channel=testing" >> $GITHUB_OUTPUT
-          elif [[ "${{ github.ref }}" == refs/tags/v* ]]; then
-            echo "channel=stable" >> $GITHUB_OUTPUT
-          elif [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            echo "channel=pr" >> $GITHUB_OUTPUT
-          else
-            echo "channel=pr" >> $GITHUB_OUTPUT
-          fi
-
-      - name: Copy packages for Docker build
-        run: |
-          mkdir -p artifacts/
+      - name: Download the tested Ubuntu package
+        uses: actions/download-artifact@v4
+        with:
+          name: artifacts-deb-ubuntu-24.04
+          path: artifacts
 
       - name: Docker meta
         id: meta
@@ -352,7 +328,6 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
           labels: |
             org.opencontainers.image.source="https://github.com/feelpp/feelpp-project"
-            org.opencontainers.image.licenses="BSD-3-Clause"
             org.opencontainers.image.title="feelpp-project"
             org.opencontainers.image.description="Finite-element template project based on Feel++."
 
@@ -376,9 +351,6 @@ jobs:
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          build-args: |
-            APT_CHANNEL=${{ steps.channel.outputs.channel }}
-            APT_COMPONENT=feelpp-project
           file: ./Dockerfile
 
   release:

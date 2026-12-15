@@ -1,16 +1,18 @@
 = Antora Environment
 
-Antora is our static website generator. 
-We use it to generate the documentation of the project 
-It is part of the documentation of https://docs.feelpp.org[{feelpp} docs] website.
+The site uses Node.js 22, Antora and the {feelpp} extension for executable examples.
+Install the Python package built against the same SDK before running the full build.
+Activate that environment so that Python cells can import `feelpp.core` and `feelpp.project`.
+Notebook collection also uses Asciidoctor and the `asciidoctor-jupyter` converter.
 
-.To generate the documentation
-[source,shell]
+[source,bash]
 ----
- $ npm install # <1>
- $ npm run antora # <2>
- $ npm run start # <3>
+npm ci
+npm run antora
+npm run start
 ----
-<1> Install the dependencies
-<2> Generate the documentation
-<3> Serve the documentation, the URL is provided in the console
+
+Open the local address printed by the server.
+For a CMake entry point, configure with `cmake --preset docs` and use `cmake --build --preset docs` after installing the same dependencies.
+
+The xref:env/githubactions.adoc[static CI check] only publishes setup pages when native builds are disabled.

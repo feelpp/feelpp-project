@@ -21,21 +21,17 @@
 # Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
 #
 #
-feelpp_add_application(laplacian SRCS laplacian.cpp TESTS INSTALL )
-
-
-if(FEELPP_TOOLBOXES_FOUND)
-    feelpp_add_application(toolbox SRCS toolbox.cpp LINK_LIBRARIES Feelpp::feelpp_toolbox_electric_lib TESTS)
+set(test_option NO_TEST)
+if(FEELPP_PROJECT_ENABLE_TESTS)
+  set(test_option TESTS)
 endif()
+feelpp_add_application(laplacian SRCS laplacian.cpp ${test_option} INSTALL)
 
-foreach(binding laplacian)
-    if ( SKBUILD_PROJECT_NAME )
-            python_add_library(_${binding} MODULE _${binding}.cpp WITH_SOABI)
-            target_link_libraries(_${binding} PRIVATE pybind11::headers Feelpp::feelpp)
-            target_compile_definitions(_${binding} PRIVATE VERSION_INFO=${PROJECT_VERSION})
-            install(TARGETS _${binding} DESTINATION feelpp/project)
-    else()
-        feelpp_add_pymodule(${binding} SRCS _${binding}.cpp DESTINATION feelpp/project)
-    endif()
-endforeach()
-
+if(FEELPP_PROJECT_ENABLE_TOOLBOXES)
+  if(TARGET Feelpp::feelpp_toolbox_electric_lib)
+    feelpp_add_application(toolbox SRCS toolbox.cpp
+      LINK_LIBRARIES Feelpp::feelpp_toolbox_electric_lib ${test_option} INSTALL)
+  else()
+    message(WARNING "The Electric SDK target is unavailable. Skipping the toolbox example.")
+  endif()
+endif()

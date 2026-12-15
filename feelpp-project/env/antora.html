@@ -14,9 +14,6 @@
 <link rel="icon" href="../../_/img/favicon.ico" type="image/x-icon">
 <script>!function(l,p){if(l.protocol!==p&&l.host=="docs.antora.org"){l.protocol=p}else if(/\.gitlab\.io$/.test(l.host)){l.replace(p+"//docs.antora.org"+l.pathname.substr(l.pathname.indexOf("/",1))+l.search+l.hash)}}(location,"https:")</script>
 
-<script src="../../_/js/vendor/tabs-block-extension.js"></script>
-<script src="../../_/js/vendor/tabs-block-behavior.js"></script>
-
 
 
 <script type="text/x-mathjax-config">
@@ -236,33 +233,24 @@ MathJax.Hub.Config({
 <article class="doc">
 <h1 class="page">Antora Environment</h1>
 <div class="paragraph">
-<p>Antora is our static website generator.
-We use it to generate the documentation of the project
-It is part of the documentation of <a href="https://docs.feelpp.org">Feel++ docs</a> website.</p>
+<p>The site uses Node.js 22, Antora and the Feel++ extension for executable examples.
+Install the Python package built against the same SDK before running the full build.
+Activate that environment so that Python cells can import <code>feelpp.core</code> and <code>feelpp.project</code>.
+Notebook collection also uses Asciidoctor and the <code>asciidoctor-jupyter</code> converter.</p>
 </div>
 <div class="listingblock">
-<div class="title">To generate the documentation</div>
 <div class="content">
-<pre class="highlightjs highlight"><code class="language-shell hljs" data-lang="shell"> $ npm install <i class="conum" data-value="1"></i><b>(1)</b>
- $ npm run antora <i class="conum" data-value="2"></i><b>(2)</b>
- $ npm run start <i class="conum" data-value="3"></i><b>(3)</b></code></pre>
+<pre class="highlightjs highlight"><code class="language-bash hljs" data-lang="bash">npm ci
+npm run antora
+npm run start</code></pre>
 </div>
 </div>
-<div class="colist arabic">
-<table>
-<tr>
-<td><i class="conum" data-value="1"></i><b>1</b></td>
-<td>Install the dependencies</td>
-</tr>
-<tr>
-<td><i class="conum" data-value="2"></i><b>2</b></td>
-<td>Generate the documentation</td>
-</tr>
-<tr>
-<td><i class="conum" data-value="3"></i><b>3</b></td>
-<td>Serve the documentation, the URL is provided in the console</td>
-</tr>
-</table>
+<div class="paragraph">
+<p>Open the local address printed by the server.
+For a CMake entry point, configure with <code>cmake --preset docs</code> and use <code>cmake --build --preset docs</code> after installing the same dependencies.</p>
+</div>
+<div class="paragraph">
+<p>The <a href="githubactions.html" class="xref page">static CI check</a> only publishes setup pages when native builds are disabled.</p>
 </div>
 </article>
   </div>
@@ -275,10 +263,10 @@ It is part of the documentation of <a href="https://docs.feelpp.org">Feel++ docs
                 <img src="../../_/img/cemosis-logo.svg" alt="Cemosis logo" height="50">
             </a>
         </div>
-        <span style="font-size: 0.8rem; color: #9e9e9e">© 2025 <a href="https://www.cemosis.fr" style="text-decoration: underline;">Cemosis</a>, Université de Strasbourg</span>
+        <span style="font-size: 0.8rem; color: #9e9e9e">© 2026 <a href="https://www.cemosis.fr" style="text-decoration: underline;">Cemosis</a>, Université de Strasbourg</span>
     </div>
 </footer>
-<script id="site-script" src="../../_/js/site.js" data-ui-root-path="../../_"></script>
+<script id="site-script" src="../../_/js/site.js" data-site-url="https://feelpp.github.io/feelpp-project" data-site-root-path="../.." data-ui-root-path="../../_"></script>
 
 
 <!-- Font Awesome JS removed to use webfont icons only -->

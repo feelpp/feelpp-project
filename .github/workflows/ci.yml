@@ -9,6 +9,52 @@ on:
 
 jobs:
 
+  check_quickstart:
+    name: Check the development quickstart
+    if: >-
+      contains(github.event.head_commit.message, 'skip wheel') &&
+      contains(github.event.head_commit.message, 'skip build') &&
+      !contains(github.event.head_commit.message, 'skip docs')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Check the Dev Container and static page
+        run: |
+          node -e "const spec = require('./.devcontainer/devcontainer.json')
+          require('node:assert/strict').equal(spec.image, 'ghcr.io/feelpp/feelpp-env:ubuntu-24.04')"
+          npm ci
+          # The quickstart needs neither notebook collection nor Python execution.
+          node <<'JS'
+          const fs = require('node:fs')
+          const yaml = require('js-yaml')
+          const site = yaml.load(fs.readFileSync('site.yml', 'utf8'))
+          site.antora.extensions = site.antora.extensions.filter(id => id !== '@antora/collector-extension')
+          site.asciidoc.extensions = site.asciidoc.extensions.filter(id => id !== '@feelpp/asciidoctor-extensions')
+          fs.writeFileSync('quickstart.yml', yaml.dump(site))
+          JS
+          npx antora --stacktrace generate --clean quickstart.yml
+          page=feelpp-project/quickstart.html
+          grep -Fq 'libfeelpp-toolboxes1-all-dev' "public/$page"
+          grep -Fq '.devcontainer/devcontainer.json' "public/$page"
+          mkdir -p quickstart/feelpp-project
+          cp "public/$page" "quickstart/$page"
+      # Leave pages with native Python output to build_docs.
+      - name: Publish only the quickstart
+        if: github.ref == 'refs/heads/master'
+        uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          branch: gh-pages
+          folder: quickstart
+          clean: false
+
   build_wheel:
     runs-on: self-${{ matrix.os }}
     continue-on-error: true
